@@ -83,7 +83,7 @@ dbDump:
   endpointURL: ""          # empty: cnpg.backup.endpointURL
   s3Secret: ""             # empty: cnpg.backup.s3Secret (keys ACCESS_KEY_ID / ACCESS_SECRET_KEY)
   retentionDays: 14        # dumps older than this are deleted from S3
-  toolsImage: alpine:3.22  # age + rclone are installed with apk at start
+  toolsImage: alpine:3.24  # age + rclone are installed with apk at start
   workSizeLimit: 2Gi       # emptyDir for the dumps (prod is ~7 MB in total today)
   resources:
     requests:
