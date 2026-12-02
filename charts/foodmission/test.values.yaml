@@ -32,7 +32,7 @@ cnpg:
   #         compression: gzip
 
 api:
-  image: ghcr.io/reedu-reengineering-education/foodmission-data-framework:1.0.3
+  image: ghcr.io/reedu-reengineering-education/foodmission-data-framework:1.1.0
   hostname: test.api.foodmission.eu
   replicaCount: 2
   extraEnv:
