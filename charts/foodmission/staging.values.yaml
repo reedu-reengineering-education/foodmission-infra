@@ -52,7 +52,7 @@ dbDump:
     - age13tuq4tqpdxhnn68r0ulldnq0tufvap3fw4xmnaj7elwynlhchf6s2yrrsy
 
 api:
-  image: ghcr.io/reedu-reengineering-education/foodmission-data-framework:1.0.3
+  image: ghcr.io/reedu-reengineering-education/foodmission-data-framework:1.1.0
   hostname: staging.api.foodmission.eu
   replicaCount: 3
   extraEnv:
