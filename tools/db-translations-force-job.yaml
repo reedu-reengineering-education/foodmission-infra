@@ -1,0 +1,91 @@
+# One-off run of `db:translations` with --force (overwrites existing
+# entity_translations instead of skipping sources that already have data).
+# Copy of templates/foodmission-db-translations.yaml without Helm/Argo hook
+# metadata, made env-agnostic: namespace comes from `-n`, DB host is derived
+# from it (foodmission-<env> -> foodmission-pg-<env>-rw).
+#
+#   kubectl -n foodmission-test create -f tools/db-translations-force-job.yaml
+#   kubectl -n foodmission-test logs -f job/db-translations-force
+#
+# Try ARGS="--dry-run --force" first. Prod: take tools/db-dump.sh first.
+# Job deletes itself 1h after finishing; to re-run earlier:
+#   kubectl -n foodmission-test delete job db-translations-force
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-translations-force
+  labels:
+    app.kubernetes.io/name: foodmission
+    app.kubernetes.io/component: db-translations-manual
+    app.kubernetes.io/part-of: foodmission
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: foodmission
+        app.kubernetes.io/component: db-translations-manual
+        app.kubernetes.io/part-of: foodmission
+    spec:
+      restartPolicy: Never
+      affinity:
+        # Same as foodmission.dbPrimaryAffinity; the selector omits the
+        # cluster name and matches the CNPG primary in the Job's own namespace.
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: topology.kubernetes.io/zone
+                labelSelector:
+                  matchLabels:
+                    cnpg.io/instanceRole: primary
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node.kubernetes.io/instance-type
+                    operator: In
+                    values:
+                      - cax21
+      containers:
+        - name: translations
+          # Keep in sync with api.image of the target env.
+          image: ghcr.io/reedu-reengineering-education/foodmission-data-framework:1.0.1
+          imagePullPolicy: Always
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              PG_HOST="foodmission-pg-${POD_NAMESPACE#foodmission-}-rw"
+              export DATABASE_URL="postgresql://${username}:${password}@${PG_HOST}:5432/foodmission"
+              echo "Target: ${PG_HOST} (namespace ${POD_NAMESPACE}), args: ${ARGS}"
+              exec npm run db:translations:prod -- ${ARGS}
+          env:
+            - name: ARGS
+              value: "--force"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # The app ConfigMap is named <argo-app>-config (per env) and holds
+            # only Keycloak/SMTP settings, so it's skipped; NODE_ENV set here.
+            - name: NODE_ENV
+              value: production
+          envFrom:
+            - secretRef:
+                name: foodmission-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities:
+              drop:
+                - ALL
