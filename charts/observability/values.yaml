@@ -43,7 +43,13 @@ grafana:
       - secretName: grafana-tls
         hosts:
           - grafana.foodmission.eu
-  
+
+  # Public URL used in links Grafana generates (alert notifications, etc.).
+  # Default is http://<domain>:3000/, which is not reachable through Traefik.
+  grafana.ini:
+    server:
+      root_url: https://grafana.foodmission.eu
+
   # Datasource configuration - connects Grafana to Prometheus, Loki, and Tempo
   datasources:
     datasources.yaml:
@@ -114,7 +120,20 @@ grafana:
           editable: true
           options:
             path: /var/lib/grafana/dashboards/default
-  
+        # Dashboards kept in this repo: charts/observability/dashboards/*.json
+        # (rendered by templates/grafana-custom-dashboards.yaml)
+        - name: 'custom'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: true
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/custom
+
+  dashboardsConfigMaps:
+    custom: grafana-custom-dashboards
+
   # Pre-configured dashboards from Grafana.com
   dashboards:
     default:
@@ -141,10 +160,22 @@ grafana:
       cnpg:
         gnetId: 20417
         datasource: prometheus
-      # Keycloak metrics
+      # Keycloak metrics: official dashboards for Keycloak's built-in
+      # (Micrometer) metrics. Grafana.com 19659 targeted the old
+      # keycloak-metrics-spi plugin and showed no data on Keycloak 26.
+      # Panels filter on namespace + container="keycloak" (see the
+      # container relabel in kubernetes-pods-annotated below).
+      # Pinned to a commit of github.com/keycloak/keycloak-grafana-dashboard.
       keycloak:
-        gnetId: 19659
-        datasource: prometheus
+        url: https://raw.githubusercontent.com/keycloak/keycloak-grafana-dashboard/f819507c13206e9b0d2ca0b95470bac605361a43/dashboards/keycloak-troubleshooting-dashboard.json
+        datasource:
+          - name: DS_PROMETHEUS
+            value: prometheus
+      keycloak-capacity:
+        url: https://raw.githubusercontent.com/keycloak/keycloak-grafana-dashboard/f819507c13206e9b0d2ca0b95470bac605361a43/dashboards/keycloak-capacity-planning-dashboard.json
+        datasource:
+          - name: DS_PROMETHEUS
+            value: prometheus
 
 # ============================================================================
 # Loki Configuration (Log Aggregation)
@@ -278,6 +309,10 @@ prometheus:
         - source_labels: [__meta_kubernetes_pod_name]
           action: replace
           target_label: pod
+        # Keycloak's official Grafana dashboards filter on container="keycloak"
+        - source_labels: [__meta_kubernetes_pod_container_name]
+          action: replace
+          target_label: container
     - job_name: 'cnpg-metrics'
       kubernetes_sd_configs:
         - role: pod
