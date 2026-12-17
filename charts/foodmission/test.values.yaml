@@ -51,7 +51,7 @@ dashboard:
   hostname: test.data.foodmission.eu
 
 keycloak:
-  image: ghcr.io/reedu-reengineering-education/foodmission-keycloak:26.8.3-r1
+  image: ghcr.io/reedu-reengineering-education/foodmission-keycloak:26.8.3-r2
   hostname: test.auth.foodmission.eu
   runAsUser: 2000
   strategy:
